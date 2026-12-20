@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#11152b">
+<title>Courtside — Basketball</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10152b;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}#app{position:relative;width:100%;height:100%;height:100dvh;overflow:hidden;background:#151a35}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;z-index:2;inset:0;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);pointer-events:none}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}.stat{background:#0c1225d9;border:1px solid #ffffff2b;border-radius:12px;padding:6px 11px;min-width:66px;text-align:center}.stat small{display:block;color:#bfc9e4;font-size:9px;font-weight:850;letter-spacing:1.3px}.stat b{font-size:20px;line-height:1.2}.modeLabel{position:absolute;top:calc(env(safe-area-inset-top) + 68px);left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:2px;font-weight:900;color:#ffffffad;white-space:nowrap}
+.controls{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:end;justify-content:space-between;gap:10px}.stick{width:124px;height:124px;border-radius:50%;background:#0a1027a8;border:2px solid #ffffff70;position:relative;pointer-events:auto;touch-action:none;box-shadow:0 5px 20px #0005}.knob{position:absolute;width:54px;height:54px;border-radius:50%;background:#e5eaffd9;border:2px solid #fff;left:33px;top:33px;box-shadow:0 4px 12px #0006}.actions{display:flex;gap:9px;align-items:end;pointer-events:auto}.action{width:76px;height:76px;border-radius:50%;border:3px solid #ffffffb5;background:linear-gradient(145deg,#ffad50,#e94e25);font-weight:1000;color:white;font-size:12px;box-shadow:0 5px 0 #872d1b,0 10px 20px #0006}.action.secondary{width:62px;height:62px;background:linear-gradient(145deg,#6475a9,#27365e);font-size:10px}.action:active{transform:translateY(3px);box-shadow:0 2px 0 #872d1b}
+#hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 142px);left:14px;color:#f1f3ff;background:#0c1225c9;padding:7px 10px;border-radius:9px;font-size:10px;pointer-events:none}
+#menu{position:absolute;z-index:5;inset:0;background:linear-gradient(#090e23d9,#090e23f5);display:flex;align-items:center;justify-content:center;padding:18px;text-align:center;overflow:auto}.card{width:min(390px,100%);padding:25px 20px;border-radius:24px;background:linear-gradient(145deg,#29375e,#121a34);border:1px solid #ffffff30;box-shadow:0 25px 80px #0009}.logo{font-size:clamp(38px,11vw,58px);font-weight:1000;letter-spacing:-3px;line-height:.95}.logo span{color:#ff923f}.tag{font-size:12px;color:#cbd4ed;margin:10px 0 22px}.modeBtn{display:block;width:100%;border:0;border-radius:13px;padding:15px;margin-top:10px;background:#ff873a;color:#171321;font-size:15px;font-weight:1000;box-shadow:0 4px 0 #a74720}.modeBtn.alt{background:#e8edff;color:#18203a;box-shadow:0 4px 0 #8995b8}.section{margin-top:16px;text-align:left;background:#101a35a8;border:1px solid #ffffff1c;border-radius:13px;padding:12px;color:#d5ddf2;font-size:12px;line-height:1.5}.section b{color:#fff}.careerStats{display:flex;justify-content:space-around;margin:12px 0;color:#e7ebfa;font-size:12px}.careerStats strong{display:block;font-size:22px;color:#ffb06c}.hidden{display:none!important}#toast{position:absolute;z-index:3;top:30%;left:0;right:0;text-align:center;font-size:clamp(22px,6vw,36px);font-weight:1000;text-shadow:0 4px 18px #000;opacity:0;pointer-events:none}
+#pause{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 66px);pointer-events:auto;background:#ffffff20;border:1px solid #ffffff4a;color:white;border-radius:9px;padding:7px 10px;font-weight:800;font-size:10px}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="court"></canvas>
+<div class="hud">
+ <div class="top">
+  <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+  <div class="stat"><small>CAREER</small><b id="level">1</b></div>
+  <div class="stat"><small>MADE</small><b id="made">0</b></div>
+ </div>
+ <div class="modeLabel" id="modeLabel">FREE PLAY · FULL COURT</div>
+ <button id="pause">MENU</button>
+ <div id="hint">Move with the left stick · Shoot near the hoop</div>
+ <div class="controls">
+  <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+  <div class="actions"><button class="action secondary" id="pass">PASS</button><button class="action" id="shoot">SHOOT</button></div>
+ </div>
+</div>
+<div id="toast"></div>
+<div id="menu">
+ <div class="card" id="mainCard">
+  <div class="logo">COURT<span>SIDE</span></div>
+  <div class="tag">ARCADE BASKETBALL · FIRST PERSON COURT EXPERIENCE</div>
+  <button class="modeBtn" id="freeBtn">🏀 FREE PLAY</button>
+  <button class="modeBtn alt" id="careerBtn">⭐ CAREER MODE</button>
+  <div class="section"><b>Full court.</b> Move around, explore both baskets, and take shots from anywhere. Use the joystick to move and the buttons to play.</div>
+ </div>
+ <div class="card hidden" id="careerCard">
+  <div class="logo">MY <span>CAREER</span></div>
+  <div class="tag">Your journey starts here.</div>
+  <div class="careerStats"><div><strong id="careerLevel">1</strong>LEVEL</div><div><strong id="careerPoints">0</strong>POINTS</div><div><strong id="careerMade">0</strong>MADE SHOTS</div></div>
+  <div class="section"><b>Objective</b><br>Score 10 points to complete your first career workout and level up. Keep playing to build your career stats.</div>
+  <button class="modeBtn" id="startCareer">START CAREER</button>
+  <button class="modeBtn alt" id="backBtn">BACK</button>
+ </div>
+ <div class="card hidden" id="endCard">
+  <div class="logo">NICE <span>WORK</span></div>
+  <div class="tag" id="endText">Workout complete!</div>
+  <button class="modeBtn" id="continueBtn">KEEP PLAYING</button>
+  <button class="modeBtn alt" id="endMenuBtn">MAIN MENU</button>
+ </div>
+</div>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('court'),ctx=canvas.getContext('2d');
+let w=innerWidth,h=innerHeight,dpr=1,mode='free',active=false,player={x:0,y:0},move={x:0,y:0},score=0,made=0,level=1,careerPoints=0,careerMade=0,ball=null,toastUntil=0,last=0,shootCooldown=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function courtPoint(x,y){ // player-relative perspective projection of full court
+ const horizon=h*.40, scale=clamp(.34+(y+13)/26*.9,.28,1.35);
+ return {x:w*.5+(x-player.x)*w*.027*scale,y:h*.48+(y-player.y)*h*.027*scale,scale};
+}
+function line(a,b,color='#f7d7ad',width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+function worldLine(x1,y1,x2,y2,color='#f7d7ad',width=2){line(courtPoint(x1,y1),courtPoint(x2,y2),color,width)}
+function circleWorld(cx,cy,r,color='#f7d7ad'){let p=courtPoint(cx,cy);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,r*w*.027*p.scale,r*h*.027*p.scale,0,0,Math.PI*2);ctx.stroke()}
+function drawCourt(){
+ let g=ctx.createLinearGradient(0,0,0,h*.48);g.addColorStop(0,'#171c3b');g.addColorStop(1,'#65708e');ctx.fillStyle=g;ctx.fillRect(0,0,w,h*.49);
+ // crowd silhouettes
+ for(let i=0;i<190;i++){let x=(i*79)%w,y=h*(.30+(i%13)*.012);ctx.fillStyle=['#ff985d','#c5d2df','#e7c46e','#6b7db0'][i%4];ctx.globalAlpha=.48;ctx.beginPath();ctx.arc(x,y,1.5+i%3,0,7);ctx.fill()}ctx.globalAlpha=1;
+ const corners=[courtPoint(-7,-14),courtPoint(7,-14),courtPoint(7,14),courtPoint(-7,14)];
+ ctx.fillStyle='#b85f39';ctx.beginPath();corners.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();
+ // wood planks
+ for(let y=-14;y<=14;y+=1.5)worldLine(-7,y,7,y,'#f2bd8e55',1);
+ // full-court markings
+ worldLine(-7,-14,7,-14);worldLine(7,-14,7,14);worldLine(7,14,-7,14);worldLine(-7,14,-7,-14);
+ worldLine(0,-14,0,14,'#fff0d2',2);circleWorld(0,0,2.1);
+ for(const end of [-1,1]){
+  const y=end*10.8;
+  worldLine(-2.5,y,2.5,y);worldLine(-2.5,y, -2.5,end*14);worldLine(2.5,y,2.5,end*14);
+  circleWorld(0,y,1.8);
+  const hoop=courtPoint(0,end*13.15);
+  ctx.fillStyle='#e8f0f7';ctx.fillRect(hoop.x-w*.035,hoop.y-h*.009,w*.07,h*.018);ctx.strokeStyle='#65758c';ctx.strokeRect(hoop.x-w*.035,hoop.y-h*.009,w*.07,h*.018);
+  ctx.strokeStyle='#ff6334';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(hoop.x,hoop.y+h*.012,w*.025,h*.009,0,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#fff0e4';ctx.lineWidth=1;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(hoop.x+i*w*.006,hoop.y+h*.015);ctx.lineTo(hoop.x+i*w*.004,hoop.y+h*.05);ctx.stroke()}
+  // support
+  ctx.strokeStyle='#d7e0ec';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hoop.x,hoop.y+h*.018);ctx.lineTo(hoop.x,hoop.y+h*.13);ctx.stroke();
+ }
+ // side walls
+ ctx.fillStyle='#252b4a';ctx.fillRect(0,h*.42,w,h*.08);
+}
+function drawBall(x,y,r,rot=0){let g=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.08,x,y,r);g.addColorStop(0,'#ffc16b');g.addColorStop(.6,'#f07829');g.addColorStop(1,'#8e2c14');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();ctx.translate(x,y);ctx.rotate(rot);ctx.strokeStyle='#57240f';ctx.lineWidth=Math.max(1.5,r*.07);ctx.beginPath();ctx.moveTo(-r,-r*.2);ctx.quadraticCurveTo(0,r*.2,r,r*.2);ctx.moveTo(-r*.2,-r);ctx.quadraticCurveTo(r*.2,0,-r*.2,r);ctx.stroke();ctx.restore()}
+function showToast(t){$('toast').textContent=t;$('toast').style.opacity=1;toastUntil=performance.now()+1000}
+function updateHud(){$('score').textContent=score;$('made').textContent=made;$('level').textContent=level;$('modeLabel').textContent=(mode==='career'?'CAREER MODE':'FREE PLAY')+' · FULL COURT'}
+function draw(){
+ ctx.clearRect(0,0,w,h);drawCourt();
+ // first-person hands and ball when not in flight
+ if(ball){drawBall(ball.x,ball.y,ball.r,ball.rot)}
+ else{ctx.fillStyle='#e8a06c';ctx.beginPath();ctx.ellipse(w*.5,h*.96,w*.13,h*.055,0,Math.PI,Math.PI*2);ctx.fill();drawBall(w*.5,h*.865,Math.min(w,h)*.045)}
+}
+function shoot(){
+ if(!active||ball||shootCooldown>0)return;shootCooldown=.35;
+ const targetY=player.y>0? -13.15:13.15,dist=Math.abs(targetY-player.y),target=courtPoint(0,targetY);
+ // shot success depends on distance and horizontal alignment; moving closer improves odds
+ const accuracy=clamp(1-Math.abs(player.x)*.035-Math.max(0,dist-5)*.025,.22,.96);
+ const success=Math.random()<accuracy;
+ const spread=success?Math.min(w*.012,dist*1.0):w*(.045+Math.random()*.10);
+ ball={x:w*.5,y:h*.865,fromX:w*.5,fromY:h*.865,toX:target.x+(Math.random()-.5)*spread,toY:target.y,good:success,t:0,duration:750+dist*13,r:Math.min(w,h)*.045,rot:0};
+}
+function finishShot(){if(ball.good){score+=2;made++;if(mode==='career'){careerPoints+=2;careerMade++;if(careerPoints>=10){level++;careerPoints=0;showToast('LEVEL UP! ⭐')}else showToast('BUCKET! +2')}else showToast('BUCKET! +2')}else showToast('MISS!');ball=null;updateHud()}
+function render(now){let dt=Math.min(45,now-(last||now));last=now;if(active){let speed=dt*.0065;player.x=clamp(player.x+move.x*speed,-6.2,6.2);player.y=clamp(player.y+move.y*speed,-13,13);shootCooldown=Math.max(0,shootCooldown-dt/1000);if(ball){ball.t+=dt;let p=clamp(ball.t/ball.duration,0,1);ball.x=ball.fromX+(ball.toX-ball.fromX)*p;ball.y=ball.fromY+(ball.toY-ball.fromY)*p-Math.sin(Math.PI*p)*h*.28;ball.r=Math.min(w,h)*.045*(1-.4*p);ball.rot+=dt*.007;if(p>=1)finishShot()}if(now>toastUntil)$('toast').style.opacity=0}
+ draw();requestAnimationFrame(render)}
+function showOnly(id){['mainCard','careerCard','endCard'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function menu(){active=false;ball=null;$('menu').style.display='flex';showOnly('mainCard')}
+function start(which){mode=which;score=0;made=0;player={x:0,y:0};ball=null;active=true;$('menu').style.display='none';updateHud();$('hint').textContent='Move with the left stick · Shoot near either hoop';}
+$('freeBtn').onclick=()=>start('free');
+$('careerBtn').onclick=()=>{showOnly('careerCard');$('careerLevel').textContent=level;$('careerPoints').textContent=careerPoints;$('careerMade').textContent=careerMade};
+$('startCareer').onclick=()=>start('career');
+$('backBtn').onclick=()=>showOnly('mainCard');
+$('pause').onclick=menu;
+$('shoot').onclick=shoot;
+$('pass').onclick=()=>{if(active&&!ball)showToast('MOVE TO FIND YOUR SPOT')};
+$('continueBtn').onclick=()=>{showOnly('careerCard');$('careerLevel').textContent=level;$('careerPoints').textContent=careerPoints;$('careerMade').textContent=careerMade};
+$('endMenuBtn').onclick=menu;
+// Virtual joystick
+const stick=$('stick'),knob=$('knob');let stickId=null,origin=null;
+function joystick(e){let dx=e.clientX-origin.x,dy=e.clientY-origin.y,len=Math.hypot(dx,dy),max=37;if(len>max){dx=dx/len*max;dy=dy/len*max}knob.style.transform=`translate(${dx}px,${dy}px)`;move={x:dx/max,y:dy/max}}
+stick.addEventListener('pointerdown',e=>{e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);const r=stick.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};joystick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)joystick(e)});
+function resetStick(){stickId=null;origin=null;move={x:0,y:0};knob.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move.x=-1;if(e.key==='ArrowRight'||e.key==='d')move.x=1;if(e.key==='ArrowUp'||e.key==='w')move.y=-1;if(e.key==='ArrowDown'||e.key==='s')move.y=1;if(e.code==='Space'){e.preventDefault();shoot()}});
+addEventListener('keyup',e=>{if(['ArrowLeft','ArrowRight','a','d'].includes(e.key))move.x=0;if(['ArrowUp','ArrowDown','w','s'].includes(e.key))move.y=0});
+updateHud();requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
