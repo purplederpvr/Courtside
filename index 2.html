@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#11152b">
+<title>Courtside Arcade Hoops</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#11152b;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}#game{position:relative;width:100%;height:100%;height:100dvh;overflow:hidden;background:#151a35}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}.hud{position:absolute;z-index:2;inset:0;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px);pointer-events:none}.top{display:flex;justify-content:space-between;gap:7px}.stat{background:#101426d9;border:1px solid #ffffff30;border-radius:13px;padding:7px 12px;min-width:74px;text-align:center;box-shadow:0 4px 18px #0005}.stat small{display:block;color:#bdc7e4;font-size:9px;font-weight:850;letter-spacing:1.5px}.stat b{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}.brand{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 83px);transform:translateX(-50%);font-size:10px;letter-spacing:2px;font-weight:900;color:#ffffffa8;white-space:nowrap}#message{position:absolute;top:25%;left:0;right:0;text-align:center;font-size:clamp(25px,8vw,42px);font-weight:1000;text-shadow:0 4px 15px #000;opacity:0;transition:opacity .12s}.bottom{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;align-items:end;justify-content:space-between;gap:12px}.help{max-width:55%;background:#101426d9;border:1px solid #ffffff2b;border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.4;color:#e1e7fa}button{font:inherit;touch-action:manipulation;pointer-events:auto}#shoot{width:106px;height:106px;flex:none;border:5px solid #ffffffad;border-radius:50%;background:radial-gradient(circle at 32% 24%,#ffc16a,#f47727 62%,#ad361b);color:#fff;font-size:17px;font-weight:1000;box-shadow:0 7px 0 #872c19,0 12px 22px #0007}#shoot:active{transform:translateY(4px);box-shadow:0 3px 0 #872c19}#restart{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 82px);background:#ffffff20;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px 10px;font-size:10px;font-weight:850}#start{position:absolute;z-index:5;inset:0;background:linear-gradient(#0b1026b8,#090d1deF);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}.card{width:min(360px,100%);padding:27px 22px;border:1px solid #ffffff2b;border-radius:24px;background:linear-gradient(145deg,#29365c,#121a33);box-shadow:0 25px 80px #0009}.logo{font-size:clamp(40px,12vw,58px);font-weight:1000;letter-spacing:-3px;line-height:.95}.logo span{color:#ff923f}.desc{color:#d2d9ee;font-size:13px;line-height:1.55;margin:14px 0 22px}#play{width:100%;border:0;border-radius:13px;background:#ff8438;color:#171321;padding:15px;font-weight:1000;font-size:16px;box-shadow:0 5px 0 #a74720}.foot{color:#9da9c9;font-size:10px;margin-top:16px}#result{font-size:14px;color:#e6ebfa;margin-top:12px;min-height:20px}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="court" aria-label="First-person basketball court"></canvas>
+<div class="hud">
+ <div class="top">
+  <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+  <div class="stat"><small>TIME</small><b id="time">45</b></div>
+  <div class="stat"><small>STREAK</small><b id="streak">0</b></div>
+ </div>
+ <div class="brand">FIRST-PERSON ARCADE HOOPS</div>
+ <button id="restart">RESTART ↻</button>
+ <div id="message">BUCKET!</div>
+ <div class="bottom"><div class="help" id="help">Drag on the court to aim.<br>Tap SHOOT to throw.</div><button id="shoot">SHOOT</button></div>
+</div>
+<div id="start"><div class="card"><div class="logo">COURT<span>SIDE</span></div><div class="desc">FIRST-PERSON ARCADE HOOPS<br>Make as many baskets as you can in 45 seconds.</div><button id="play">TAP TO PLAY</button><div id="result"></div><div class="foot">DRAG TO AIM · TAP SHOOT</div></div></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('court'),ctx=canvas.getContext('2d');
+const el=id=>document.getElementById(id);
+let w=innerWidth,h=innerHeight,dpr=1,score=0,streak=0,seconds=45,playing=false,last=0,ball=null,aimX=0,aimY=0,dragging=false,toast=null,toastEnd=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const hoop={x:()=>w*.5,y:()=>h*.31,r:()=>Math.min(w,h)*.073};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function draw(){
+ ctx.clearRect(0,0,w,h);
+ // Arena background and distant crowd
+ let bg=ctx.createLinearGradient(0,0,0,h*.53);bg.addColorStop(0,'#151a38');bg.addColorStop(1,'#626582');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h*.53);
+ for(let i=0;i<150;i++){let x=(i*83)%w,y=h*(.36+(i%11)*.012);ctx.fillStyle=['#f28c62','#b6c9d9','#e7c46e','#697ba8'][i%4];ctx.globalAlpha=.5;ctx.beginPath();ctx.arc(x,y,1.8+(i%3),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+ // court perspective
+ let floor=ctx.createLinearGradient(0,h*.48,0,h);floor.addColorStop(0,'#99502f');floor.addColorStop(1,'#df8950');ctx.fillStyle=floor;ctx.beginPath();ctx.moveTo(w*.34,h*.48);ctx.lineTo(w*.66,h*.48);ctx.lineTo(w*1.25,h);ctx.lineTo(-w*.25,h);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#ffd7a2';ctx.lineWidth=2;ctx.globalAlpha=.65;
+ for(let i=0;i<7;i++){let t=i/6,y=h*.49+t*h*.51,spread=t*w*.55;ctx.beginPath();ctx.moveTo(w*.5-spread,y);ctx.lineTo(w*.5+spread,y);ctx.stroke()}
+ ctx.beginPath();ctx.moveTo(w*.5,h*.49);ctx.lineTo(w*.5,h);ctx.stroke();ctx.beginPath();ctx.ellipse(w*.5,h*.86,w*.24,h*.105,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+ // hoop, backboard, net
+ const x=hoop.x(),y=hoop.y(),r=hoop.r();
+ ctx.strokeStyle='#d9e4ef';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x,y+8);ctx.lineTo(x,y+h*.22);ctx.stroke();
+ ctx.fillStyle='#e7eef4';ctx.fillRect(x-r*1.1,y-r*.65,r*2.2,r*1.12);ctx.strokeStyle='#64768a';ctx.lineWidth=2;ctx.strokeRect(x-r*1.1,y-r*.65,r*2.2,r*1.12);
+ ctx.strokeStyle='#f15a32';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(x,y+r*.24,r*.68,r*.19,0,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle='#f8eee0';ctx.lineWidth=1.2;for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(x+i*r*.18,y+r*.36);ctx.lineTo(x+i*r*.11,y+r*1.25);ctx.stroke()}for(let j=1;j<=3;j++){ctx.beginPath();ctx.ellipse(x,y+r*(.38+j*.22),r*(.6-j*.09),r*.14,0,0,Math.PI*2);ctx.stroke()}
+ // aiming reticle
+ if(playing&&!ball){ctx.strokeStyle='#ffffffcc';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+aimX*w*.18,y+r*.24+aimY*h*.10,8,0,Math.PI*2);ctx.moveTo(x+aimX*w*.18-14,y+r*.24+aimY*h*.10);ctx.lineTo(x+aimX*w*.18-5,y+r*.24+aimY*h*.10);ctx.moveTo(x+aimX*w*.18+5,y+r*.24+aimY*h*.10);ctx.lineTo(x+aimX*w*.18+14,y+r*.24+aimY*h*.10);ctx.stroke()}
+ // ball resting in player's hands
+ if(ball)drawBall(ball.x,ball.y,ball.r,ball.rot);
+ else drawBall(w*.5,h*.88,Math.min(w,h)*.052,0);
+}
+function drawBall(x,y,r,rot){let g=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.08,x,y,r);g.addColorStop(0,'#ffc16b');g.addColorStop(.55,'#f07829');g.addColorStop(1,'#8e2c14');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();ctx.translate(x,y);ctx.rotate(rot);ctx.strokeStyle='#57240f';ctx.lineWidth=Math.max(1.5,r*.07);ctx.beginPath();ctx.moveTo(-r,-r*.2);ctx.quadraticCurveTo(0,r*.2,r,r*.2);ctx.moveTo(-r*.2,-r);ctx.quadraticCurveTo(r*.2,0,-r*.2,r);ctx.moveTo(-r,r*.65);ctx.quadraticCurveTo(0,0,r,-r*.65);ctx.stroke();ctx.restore()}
+function hud(){el('score').textContent=score;el('time').textContent=Math.ceil(seconds);el('streak').textContent=streak}
+function message(t){el('message').textContent=t;el('message').style.opacity='1';setTimeout(()=>{el('message').style.opacity='0'},750)}
+function launch(){if(!playing||ball)return;const x=hoop.x()+aimX*w*.18,y=hoop.y()+hoop.r()*.24+aimY*h*.10;const good=Math.hypot(x-hoop.x(),y-(hoop.y()+hoop.r()*.24))<Math.min(w,h)*.055;ball={x:w*.5,y:h*.88,fromX:w*.5,fromY:h*.88,toX:x,toY:y,good,t:0,duration:720,r:Math.min(w,h)*.052,rot:0}}
+function resolve(){if(ball.good){score+=2;streak++;message(streak>=3?'ON FIRE! 🔥':'BUCKET! +2')}else{streak=0;message('MISS!')}ball=null;hud()}
+function frame(now){let dt=Math.min(50,now-(last||now));last=now;if(playing){seconds-=dt/1000;if(seconds<=0){seconds=0;playing=false;el('start').style.display='flex';el('result').textContent='FINAL SCORE: '+score+' points';el('play').textContent='PLAY AGAIN'}if(ball){ball.t+=dt;let p=clamp(ball.t/ball.duration,0,1);ball.x=ball.fromX+(ball.toX-ball.fromX)*p;ball.y=ball.fromY+(ball.toY-ball.fromY)*p-Math.sin(Math.PI*p)*h*.31;ball.r=Math.min(w,h)*.052*(1-.45*p);ball.rot+=dt*.006;if(p>=1)resolve()}hud()}draw();requestAnimationFrame(frame)}
+function start(){score=0;streak=0;seconds=45;ball=null;aimX=0;aimY=0;playing=true;el('start').style.display='none';el('result').textContent='';hud()}
+el('play').addEventListener('click',start);el('shoot').addEventListener('click',launch);el('restart').addEventListener('click',start);
+canvas.addEventListener('pointerdown',e=>{if(!playing||ball)return;dragging=true;canvas.setPointerCapture(e.pointerId);setAim(e)});
+canvas.addEventListener('pointermove',e=>{if(dragging&&playing&&!ball)setAim(e)});
+canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+function setAim(e){aimX=clamp((e.clientX/w-.5)*1.7,-1,1);aimY=clamp((e.clientY/h-.31)*1.7,-1,1)}
+hud();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
